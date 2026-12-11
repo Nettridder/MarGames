@@ -1,0 +1,811 @@
+/* ============================================
+   GLOBAL STYLES - COLD STONE + WARM CLOTH THEME
+   (single stylesheet for the site chrome + all games)
+   ============================================ */
+
+:root {
+    --color-stone-dark: #313035;
+    --color-stone-medium: #434349;
+    --color-stone-light: #4d4e56;
+    --color-stone-lighter: #5b5b64;
+    --color-stone-pale: #696b75;
+
+    --color-cloth-light: #b5541e;
+    --color-cloth: #7c3016;
+    --color-cloth-dark: #47190c;
+    --color-cloth-shadow: #26100a;
+    --color-trim: #e3ab52;
+    --color-trim-dark: #a8752c;
+
+    --color-warm: #ec6c00;
+    --color-warm-dark: #a84e00;
+    --color-warm-light: #f08820;
+    --color-primary: var(--color-warm);
+    --color-danger: #d1453a;
+
+    --color-bg: #1c1c1e;
+    --color-surface: #36373b;
+    --color-text: #f3e7d3;
+    --color-text-secondary: #d3bd9c;
+    --color-border: #2c1710;
+
+    --weave:
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.07) 0px, rgba(255,255,255,0.07) 1px, transparent 1px, transparent 5px),
+        repeating-linear-gradient(-45deg, rgba(0,0,0,0.20) 0px, rgba(0,0,0,0.20) 1px, transparent 1px, transparent 5px);
+    --cloth-gradient: linear-gradient(180deg, var(--color-cloth-light) 0%, var(--color-cloth) 55%, var(--color-cloth-dark) 100%);
+
+    --spacing-xs: 0.5rem;
+    --spacing-sm: 1rem;
+    --spacing-md: 1.5rem;
+    --spacing-lg: 2rem;
+    --spacing-xl: 3rem;
+    --radius: 4px;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.5);
+    --transition: 200ms ease-in-out;
+
+    --header-padding: var(--spacing-md);
+    --header-padding-compact: var(--spacing-xs);
+    --header-logo-size: 80px;
+    --header-logo-size-compact: 40px;
+    --header-title-size: 1.5rem;
+    --header-title-size-compact: 1.05rem;
+    --game-header-title-size: 1.25rem;
+    --game-header-title-size-compact: 1rem;
+    --header-transition: 220ms ease;
+    /* Rendered height (padding top+bottom + logo + border) in each state.
+       The game header never stacks logo/title (unlike the main header on
+       mobile), so it gets its own vars rather than sharing the main
+       header's, which get overridden on mobile for the stacked layout. */
+    --header-height-large: calc(var(--header-padding) * 2 + var(--header-logo-size) + 4px);
+    --header-height-compact: calc(var(--header-padding-compact) * 2 + var(--header-logo-size-compact) + 4px);
+    /* Own formula (not a var() reference to the above) so the mobile
+       override of --header-height-* for the stacked main header doesn't
+       also apply here — the game header always stays a single row. */
+    --game-header-height-large: calc(var(--header-padding) * 2 + var(--header-logo-size) + 4px);
+    --game-header-height-compact: calc(var(--header-padding-compact) * 2 + var(--header-logo-size-compact) + 4px);
+    /* Extra vertical clearance below the header so the Tilbake/Hjem
+       patch (which hangs down off the header's bottom edge) never
+       overlaps the page/game content that starts right after it. */
+    --subheader-clearance: 3rem;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    height: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+body {
+    font-family: 'Georgia', 'Garamond', serif;
+    color: var(--color-text);
+    line-height: 1.6;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+/* Background image lives on its own fixed, full-viewport layer instead of
+   body's own background (with background-attachment: fixed) — mobile
+   browsers redraw `background-attachment: fixed` unreliably as the URL
+   bar/toolbar resize, which left gaps/white bars. A real `position: fixed`
+   element (the same technique the header uses) is pinned to the viewport
+   properly on every browser, never scrolls, and always fully covers the
+   screen via background-size: cover. */
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background-image:
+        linear-gradient(rgba(8, 10, 16, 0.4), rgba(8, 10, 16, 0.55)),
+        url('assets/stone.png');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    pointer-events: none;
+}
+
+body.game-page {
+    overflow: hidden;
+}
+
+body > * {
+    position: relative;
+    z-index: 2;
+}
+
+/* ============================================
+   HEADER (site + in-game)
+   ============================================ */
+
+/* The header is ALWAYS fixed to the top of the viewport — it never sits
+   in normal document flow, so there's no state where it can scroll away,
+   get clipped by an ancestor, or "detach" partway through a scroll (which
+   is what `position: sticky` was doing). Only its own padding/logo/title
+   size shrink once the page scrolls (JS toggles .is-compact); the content
+   below reserves matching space via padding-top so nothing overlaps. */
+.header, .game-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    background-color: var(--color-cloth);
+    background-image: var(--weave), var(--cloth-gradient);
+    border-bottom: 4px double var(--color-trim);
+    padding: var(--header-padding) 0;
+    box-shadow:
+        0 10px 18px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.35);
+    width: 100%;
+    transition: padding var(--header-transition);
+}
+
+.header.is-compact, .game-header.is-compact {
+    padding: var(--header-padding-compact) 0;
+}
+
+.header.is-compact + .main {
+    padding-top: calc(var(--header-height-compact) + var(--subheader-clearance));
+}
+
+/* Back/home link as a small tab/patch hanging off the left edge of the
+   header, not a full-width bar. It follows the header up as it shrinks.
+   Text styled like header copy — gold, bold, uppercase — rather than
+   ordinary game text.
+
+   One shared element (built by createHeaderSubheader in header.js) is
+   used on both the main page (after .header) and game pages (after
+   .game-header), so these rules cover both instead of duplicating the
+   patch per page. Each header type has its own large/compact height
+   variables (the main header stacks on mobile, the game header never
+   does), so the matching pair below picks whichever is actually
+   preceding the patch in the DOM. */
+.game-subheader {
+    position: fixed;
+    top: var(--header-height-large);
+    left: var(--spacing-md);
+    z-index: 99;
+    background-color: var(--color-cloth-dark);
+    border: 2px solid var(--color-trim-dark);
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+    padding: var(--spacing-xs) var(--spacing-sm);
+    transition: top var(--header-transition);
+}
+
+.header.is-compact ~ .game-subheader {
+    top: var(--header-height-compact);
+}
+
+.game-header ~ .game-subheader {
+    top: var(--game-header-height-large);
+}
+
+.game-header.is-compact ~ .game-subheader {
+    top: var(--game-header-height-compact);
+}
+
+.game-subheader__back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    color: var(--color-trim);
+    text-decoration: none;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+    font-size: 0.9rem;
+    transition: color var(--transition);
+}
+
+.game-subheader__back:hover {
+    color: var(--color-warm-light);
+}
+
+.game-subheader__back:active {
+    transform: scale(0.96);
+}
+
+.game-subheader__back svg {
+    width: 18px;
+    height: 18px;
+}
+
+.game-header.is-compact ~ .game-main {
+    padding-top: calc(var(--game-header-height-compact) + var(--subheader-clearance));
+}
+
+.header__container, .game-header__container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 var(--spacing-md);
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-md);
+}
+
+.header__logo {
+    height: var(--header-logo-size);
+    width: auto;
+    filter: brightness(1.1) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+    transition: height var(--header-transition);
+}
+
+.is-compact .header__logo {
+    height: var(--header-logo-size-compact);
+}
+
+.header__title, .game-header__title {
+    font-size: var(--header-title-size);
+    font-weight: 700;
+    color: var(--color-trim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+    transition: font-size var(--header-transition);
+}
+
+.header.is-compact .header__title {
+    font-size: var(--header-title-size-compact);
+}
+
+.game-header__title {
+    font-size: var(--game-header-title-size);
+    flex: 1;
+    text-align: center;
+}
+
+.game-header.is-compact .game-header__title {
+    font-size: var(--game-header-title-size-compact);
+}
+
+/* ============================================
+   MAIN / GAME MAIN
+   ============================================ */
+
+.main {
+    flex: 1;
+    max-width: 1200px;
+    width: 100%;
+    margin: 0 auto;
+    padding: calc(var(--header-height-large) + var(--subheader-clearance)) var(--spacing-md) var(--spacing-xl);
+    transition: padding-top var(--header-transition);
+}
+
+.game-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-top: calc(var(--game-header-height-large) + var(--subheader-clearance));
+    transition: padding-top var(--header-transition);
+}
+
+.game-container {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+    padding: var(--spacing-md);
+    overflow-y: auto;
+    overflow-x: hidden;
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+/* Centered content column, for games that lay out as a single stage */
+.stage {
+    width: 100%;
+    max-width: 600px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xl);
+}
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-md);
+}
+
+/* Canvas stretched like leather in a wooden frame, sitting proud of the
+   stone behind it */
+#gameCanvas {
+    display: block;
+    background-image:
+        linear-gradient(rgba(8, 10, 16, 0.4), rgba(8, 10, 16, 0.55)),
+        url('assets/wood.png');
+    background-size: cover;
+    background-position: center;
+    border: 6px solid var(--color-cloth-dark);
+    outline: 2px solid var(--color-trim-dark);
+    outline-offset: -10px;
+    border-radius: var(--radius);
+    box-shadow:
+        0 12px 24px rgba(0, 0, 0, 0.6),
+        inset 0 0 0 2px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* ============================================
+   GAMES GRID + CARD
+   ============================================ */
+
+.games-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: var(--spacing-lg);
+    margin-bottom: var(--spacing-xl);
+}
+
+/* A cloth swatch pinned to the stone */
+.game-card, .panel {
+    background-color: var(--color-cloth);
+    background-image: var(--weave), var(--cloth-gradient);
+    border: 2px solid var(--color-cloth-shadow);
+    outline: 1px dashed rgba(227, 171, 82, 0.5);
+    outline-offset: -6px;
+    border-radius: var(--radius);
+    padding: var(--spacing-lg);
+    box-shadow:
+        0 10px 20px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.15),
+        inset 0 -8px 14px rgba(0, 0, 0, 0.3);
+    position: relative;
+}
+
+.game-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    transition: all var(--transition);
+    overflow: hidden;
+}
+
+/* Iron rivets pinning the cloth to the wall */
+.game-card::after {
+    content: '';
+    position: absolute;
+    inset: 12px;
+    pointer-events: none;
+    background-image:
+        radial-gradient(circle, #1a1a1a 0 2.5px, rgba(255,255,255,0.35) 2.5px 3px, transparent 3px),
+        radial-gradient(circle, #1a1a1a 0 2.5px, rgba(255,255,255,0.35) 2.5px 3px, transparent 3px),
+        radial-gradient(circle, #1a1a1a 0 2.5px, rgba(255,255,255,0.35) 2.5px 3px, transparent 3px),
+        radial-gradient(circle, #1a1a1a 0 2.5px, rgba(255,255,255,0.35) 2.5px 3px, transparent 3px);
+    background-repeat: no-repeat;
+    background-size: 8px 8px;
+    background-position: left top, right top, left bottom, right bottom;
+}
+
+.game-card:hover {
+    border-color: var(--color-trim-dark);
+    box-shadow: 0 14px 24px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    transform: translateY(-4px);
+}
+
+.game-card__icon {
+    font-size: 3rem;
+    margin-bottom: var(--spacing-md);
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+}
+
+.game-card__title {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: var(--spacing-sm);
+    color: var(--color-trim);
+    letter-spacing: 1px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.game-card__description {
+    font-size: 0.9rem;
+    color: var(--color-text-secondary);
+    margin-bottom: var(--spacing-md);
+    flex-grow: 1;
+}
+
+/* ============================================
+   BUTTONS — shared by every game
+   ============================================ */
+
+.btn {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-xs);
+    padding: var(--spacing-sm) var(--spacing-md);
+    border-radius: var(--radius);
+    border: 1px dashed var(--color-trim);
+    color: var(--color-text);
+    font-weight: 700;
+    font-size: 0.9rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-decoration: none;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    cursor: pointer;
+    transition: all var(--transition);
+    overflow: hidden;
+}
+
+.btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--weave);
+    pointer-events: none;
+}
+
+.btn--primary, .game-card__link {
+    background: linear-gradient(135deg, var(--color-warm-light) 0%, var(--color-warm) 55%, var(--color-warm-dark) 100%);
+    color: #fff6ec;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+    padding: var(--spacing-sm) var(--spacing-md);
+}
+
+.btn--primary:hover, .game-card__link:hover {
+    background: linear-gradient(135deg, var(--color-warm-light) 0%, var(--color-warm-dark) 100%);
+    box-shadow: 0 6px 14px rgba(236, 108, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    transform: translateY(-2px);
+}
+
+.btn--secondary {
+    background-color: var(--color-cloth);
+    background-image: var(--weave), var(--cloth-gradient);
+    border-color: var(--color-trim-dark);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.btn--secondary:hover {
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    transform: translateY(-2px);
+}
+
+.btn:active, .game-card__link:active {
+    transform: scale(0.96);
+}
+
+.btn--lg {
+    padding: var(--spacing-md) var(--spacing-lg);
+    font-size: 1.1rem;
+}
+
+.btn--square {
+    aspect-ratio: 1;
+    flex-direction: column;
+    padding: var(--spacing-sm);
+    container-type: size;
+}
+
+.btn--square-sm {
+    max-width: 72px;
+    margin: 0 auto;
+}
+
+.btn--full-row {
+    grid-column: 1 / -1;
+    container-type: size;
+}
+
+.btn.is-selected {
+    background: linear-gradient(135deg, var(--color-warm-light) 0%, var(--color-warm) 55%, var(--color-warm-dark) 100%);
+    color: #fff6ec;
+    border-color: var(--color-trim);
+    box-shadow: 0 4px 12px rgba(236, 108, 0, 0.4);
+}
+
+/* The number the app actually picked — a gold ring so it reads as "the
+   answer" even when it's also the player's own selection (is-selected's
+   orange fill + this ring together = "you guessed right"). */
+.btn.is-answer {
+    box-shadow: 0 0 0 3px var(--color-trim), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.btn.is-selected.is-answer {
+    box-shadow: 0 0 0 3px var(--color-trim), 0 4px 12px rgba(236, 108, 0, 0.5);
+}
+
+.btn.is-disabled, .btn:disabled {
+    opacity: 0.6;
+    pointer-events: none;
+    cursor: not-allowed;
+}
+
+.btn-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+    gap: var(--spacing-sm);
+    width: 100%;
+}
+
+.btn-grid--wide {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: var(--spacing-md);
+}
+
+.game-card__link {
+    margin-top: auto;
+}
+
+.btn__icon {
+    font-size: 40cqh;
+    line-height: 1;
+    margin-bottom: var(--spacing-xs);
+}
+
+/* ============================================
+   FORM ROWS + SLIDER — shared by every game
+   ============================================ */
+
+.field-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--spacing-md);
+    font-weight: 600;
+    color: var(--color-text);
+    font-size: 1.1rem;
+}
+
+.field-row__value {
+    color: var(--color-trim);
+    font-size: 1.3rem;
+}
+
+.slider {
+    width: 100%;
+    height: 8px;
+    border-radius: 5px;
+    background: var(--color-border);
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+}
+
+.slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--color-trim);
+    border: 2px solid var(--color-cloth-dark);
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: all var(--transition);
+}
+
+.slider::-webkit-slider-thumb:hover {
+    width: 24px;
+    height: 24px;
+    box-shadow: var(--shadow-md);
+}
+
+.slider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--color-trim);
+    border: 2px solid var(--color-cloth-dark);
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: all var(--transition);
+}
+
+.slider::-moz-range-thumb:hover {
+    width: 24px;
+    height: 24px;
+    box-shadow: var(--shadow-md);
+}
+
+/* ============================================
+   MODAL — shared popup used by any game
+   ============================================ */
+
+.modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal.hidden {
+    display: none;
+}
+
+.modal__overlay {
+    position: absolute;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.6);
+    cursor: pointer;
+}
+
+.modal__content {
+    position: relative;
+    text-align: center;
+    max-width: 400px;
+    width: 90%;
+    z-index: 1001;
+    padding: var(--spacing-xl);
+    animation: modalIn 0.3s ease-out;
+}
+
+@keyframes modalIn {
+    from { transform: translateY(-30px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.modal__guess-compare {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin: 0 0 var(--spacing-md) 0;
+}
+
+.modal__guess-compare:empty {
+    display: none;
+}
+
+.modal__guess-compare__you,
+.modal__guess-compare__app {
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.modal__guess-compare__you {
+    color: var(--color-text-secondary);
+    text-align: left;
+}
+
+.modal__guess-compare__app {
+    color: var(--color-trim);
+    text-align: right;
+}
+
+.modal__message {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--color-trim);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    margin: 0 0 var(--spacing-lg) 0;
+    line-height: 1.5;
+}
+
+.modal__actions {
+    display: flex;
+    gap: var(--spacing-md);
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.modal__actions .btn {
+    min-width: 140px;
+}
+
+/* ============================================
+   FOOTER
+   ============================================ */
+
+.footer {
+    background-color: var(--color-cloth-dark);
+    background-image: var(--weave), linear-gradient(0deg, var(--color-cloth-shadow) 0%, var(--color-cloth-dark) 100%);
+    border-top: 3px double var(--color-trim-dark);
+    box-shadow: inset 0 6px 12px -8px rgba(0, 0, 0, 0.7), 0 -8px 16px rgba(0, 0, 0, 0.35);
+    padding: var(--spacing-lg) var(--spacing-md);
+    text-align: center;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+}
+
+/* ============================================
+   RESPONSIVE
+   ============================================ */
+
+@media (max-width: 768px) {
+    :root {
+        /* Logo stacks above the title on narrow screens, so the large
+           header is taller than the padding+logo math above assumes */
+        --header-height-large: 170px;
+        --header-height-compact: 60px;
+    }
+
+    .header__container {
+        flex-direction: column;
+        gap: var(--spacing-sm);
+    }
+
+    .header__title {
+        font-size: 1.25rem;
+    }
+
+    .main {
+        padding: calc(var(--header-height-large) + var(--subheader-clearance)) var(--spacing-sm) var(--spacing-lg);
+    }
+
+    .games-grid {
+        grid-template-columns: 1fr;
+        gap: var(--spacing-md);
+    }
+
+    .game-header__container {
+        flex-direction: row;
+        gap: var(--spacing-sm);
+    }
+
+    .game-header__title {
+        font-size: 1rem;
+    }
+
+    .game-container {
+        padding: var(--spacing-sm);
+    }
+
+    .panel, .game-card {
+        padding: var(--spacing-md);
+    }
+
+    .modal__content {
+        padding: var(--spacing-lg);
+        max-width: 90vw;
+    }
+
+    .modal__actions {
+        flex-direction: column;
+    }
+
+    .modal__actions .btn {
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    .btn-grid:not(.btn-grid--wide) {
+        grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
+    }
+
+    .btn-grid--wide {
+        grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+        gap: var(--spacing-sm);
+    }
+}
+
+/* Short viewports (phones in portrait): shrink the board so it fits
+   without scrolling, but never grow it beyond its normal size */
+@media (max-height: 700px) {
+    .btn-grid--wide {
+        grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+        gap: var(--spacing-xs);
+    }
+
+    .game-container .panel {
+        padding: var(--spacing-sm);
+    }
+}
